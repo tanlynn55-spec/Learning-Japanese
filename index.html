@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kana Dojo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: slim top bar with three tabs; Dashboard is summary tiles, then activity + trouble spots, then a mastery map of every kana.
+   Practice and Cards share one settings panel (script, rows, mode) beside the working card. */
+:root{
+  --bg:#eceff5; --surface:#ffffff; --fg:#171c30; --muted:#5a617a; --line:#d6dbe8; --chip:#e4e8f1;
+  --accent:#2a3a94; --accent-fg:#ffffff;
+  --good:#1d7a4b; --good-bg:#dcf1e5; --warn:#8a5a0b; --warn-bg:#faedcf; --bad:#a8322b; --bad-bg:#f8dcd9;
+  --font-ui:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;
+  --font-kana:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10131d; --surface:#1a1f2e; --fg:#e9ebf4; --muted:#9aa2ba; --line:#2d3449; --chip:#252c40;
+    --accent:#93a4ff; --accent-fg:#10131d;
+    --good:#6fd6a0; --good-bg:#18382a; --warn:#eebb5a; --warn-bg:#3a2e12; --bad:#ff9b92; --bad-bg:#43211e;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10131d; --surface:#1a1f2e; --fg:#e9ebf4; --muted:#9aa2ba; --line:#2d3449; --chip:#252c40;
+  --accent:#93a4ff; --accent-fg:#10131d;
+  --good:#6fd6a0; --good-bg:#18382a; --warn:#eebb5a; --warn-bg:#3a2e12; --bad:#ff9b92; --bad-bg:#43211e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{margin:0;text-wrap:balance}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font-size:22px;font-weight:700;letter-spacing:-.01em}
+.brand span{font-family:var(--font-kana);color:var(--muted);font-size:16px}
+.tabs{display:flex;gap:4px;background:var(--chip);padding:4px;border-radius:10px}
+.tabs a{padding:7px 14px;border-radius:7px;color:var(--muted);text-decoration:none;font-weight:500}
+.tabs a[aria-current="page"]{background:var(--surface);color:var(--fg);font-weight:700}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:2px}
+.tile .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tile .v small{font-size:14px;color:var(--muted);font-weight:500;margin-left:4px}
+.tile .l{color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;border-bottom:1px solid var(--line);padding-top:6px}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bar i{display:block;background:var(--accent);border-radius:3px 3px 0 0;min-height:0}
+.bar.today i{outline:2px solid var(--accent);outline-offset:1px;background:var(--accent)}
+.bar.zero i{height:3px!important;background:var(--line)}
+.bar-labels{display:flex;gap:6px;color:var(--muted);font-size:11px;margin-top:6px}
+.bar-labels span{flex:1;text-align:center;min-width:0}
+.weak{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.weak li{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;background:var(--chip)}
+.weak .k{font-family:var(--font-kana);font-size:28px;line-height:1;width:36px;text-align:center}
+.weak .r{font-weight:700;flex:1}
+.weak .s{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.map{display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.maprow{display:flex;gap:6px}
+.cell{width:54px;height:54px;flex:none;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.cell b{font-family:var(--font-kana);font-size:22px;font-weight:500}
+.cell small{font-size:10px;opacity:.85}
+.l0{background:var(--chip);color:var(--muted)} .l1{background:var(--bad-bg);color:var(--bad)}
+.l2{background:var(--warn-bg);color:var(--warn)} .l3{background:var(--good-bg);color:var(--good)}
+.maphead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.practice{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+.seg{display:flex;gap:4px;background:var(--chip);padding:3px;border-radius:9px;flex-wrap:wrap}
+.seg button{flex:1;border:0;background:transparent;padding:7px 10px;border-radius:6px;color:var(--muted);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:700}
+.field{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 9px;display:flex;align-items:baseline;gap:6px}
+.chip b{font-family:var(--font-kana);font-size:17px;font-weight:500}
+.chip span{font-size:12px;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chip[aria-pressed="true"] span{color:inherit;opacity:.8}
+.linkbtn{border:0;background:none;color:var(--accent);padding:2px 0;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.rowline{display:flex;gap:14px;flex-wrap:wrap}
+.quiz{display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.big{font-family:var(--font-kana);font-size:clamp(96px,22vw,150px);line-height:1.1;font-weight:500;margin:4px 0 0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:420px}
+.opt{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:14px 10px;font-size:20px;font-weight:500;display:flex;gap:10px;justify-content:center;align-items:baseline}
+.opt em{font-style:normal;font-size:12px;color:var(--muted)}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt.ok{background:var(--good-bg);border-color:var(--good);color:var(--good)}
+.opt.no{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.opt:disabled{cursor:default}
+.typeform{display:flex;gap:8px;width:100%;max-width:420px}
+.typeform input{flex:1;min-width:0;font:inherit;font-size:20px;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);text-align:center}
+.btn{border:0;background:var(--accent);color:var(--accent-fg);border-radius:10px;padding:11px 18px;font-weight:700}
+.btn.ghost{background:var(--chip);color:var(--fg);font-weight:500}
+.btn.good{background:var(--good-bg);color:var(--good)} .btn.bad{background:var(--bad-bg);color:var(--bad)}
+.fb{min-height:26px;font-weight:700}
+.fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+.session{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.flash{width:100%;max-width:420px;min-height:230px;border:1px dashed var(--line);border-radius:14px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px;cursor:pointer}
+.flash .ans{font-size:30px;font-weight:700;min-height:42px}
+.flash .hint{color:var(--muted);font-size:13px}
+.flash .big{font-size:clamp(84px,20vw,120px);margin:0}
+.actions{display:flex;gap:10px;min-height:44px}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13px}
+@media (max-width:760px){.two,.practice{grid-template-columns:1fr}.cell{width:46px;height:50px}.cell b{font-size:19px}}
+@media (prefers-reduced-motion:no-preference){.opt,.chip,.btn{transition:background .15s,border-color .15s}}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>Kana Dojo</b><span>かな道場</span></div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#dashboard" data-route="dashboard">Dashboard</a>
+      <a href="#practice" data-route="practice">Practice</a>
+      <a href="#cards" data-route="cards">Cards</a>
+    </nav>
+  </header>
+
+  <section id="v-dashboard" class="wrap" style="gap:16px">
+    <div class="tiles" id="tiles"></div>
+    <div class="two">
+      <div class="panel stack"><h2>Last 14 days</h2><div id="activity"></div></div>
+      <div class="panel stack"><h2>Trouble spots</h2><div id="weak"></div></div>
+    </div>
+    <div class="panel stack">
+      <div class="maphead"><h2>Kana map</h2>
+        <div class="legend"><span><i class="l0"></i>Not seen</span><span><i class="l1"></i>Needs work</span><span><i class="l2"></i>Learning</span><span><i class="l3"></i>Solid</span></div></div>
+      <div id="map" class="stack" style="gap:18px"></div>
+    </div>
+    <div class="foot">
+      <span>Progress is saved in this browser only.</span>
+      <span id="resetbox"><button class="linkbtn" id="reset">Reset progress</button></span>
+    </div>
+  </section>
+
+  <section id="v-study" class="practice" hidden>
+    <div class="panel">
+      <div id="practice-area" class="quiz"></div>
+    </div>
+    <div class="panel stack" id="settings">
+      <div class="field"><h2>Script</h2>
+        <div class="seg" id="seg-script">
+          <button data-v="h">Hiragana</button><button data-v="k">Katakana</button><button data-v="b">Both</button>
+        </div></div>
+      <div class="field"><h2>Rows to include</h2>
+        <div class="chips" id="rows"></div>
+        <div class="rowline"><button class="linkbtn" id="r-basic">Basic 46</button><button class="linkbtn" id="r-all">All 71</button><button class="linkbtn" id="r-first">First 3 rows</button></div></div>
+      <div class="field" id="modefield"><h2>Answer style</h2>
+        <div class="seg" id="seg-mode"><button data-v="choose">Choose</button><button data-v="type">Type romaji</button></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+var ROWS=[
+['a',[['あ','a'],['い','i'],['う','u'],['え','e'],['お','o']]],
+['k',[['か','ka'],['き','ki'],['く','ku'],['け','ke'],['こ','ko']]],
+['s',[['さ','sa'],['し','shi','si'],['す','su'],['せ','se'],['そ','so']]],
+['t',[['た','ta'],['ち','chi','ti'],['つ','tsu','tu'],['て','te'],['と','to']]],
+['n',[['な','na'],['に','ni'],['ぬ','nu'],['ね','ne'],['の','no']]],
+['h',[['は','ha'],['ひ','hi'],['ふ','fu','hu'],['へ','he'],['ほ','ho']]],
+['m',[['ま','ma'],['み','mi'],['む','mu'],['め','me'],['も','mo']]],
+['y',[['や','ya'],['ゆ','yu'],['よ','yo']]],
+['r',[['ら','ra'],['り','ri'],['る','ru'],['れ','re'],['ろ','ro']]],
+['w',[['わ','wa'],['を','wo','o'],['ん','n']]],
+['g',[['が','ga'],['ぎ','gi'],['ぐ','gu'],['げ','ge'],['ご','go']]],
+['z',[['ざ','za'],['じ','ji','zi'],['ず','zu'],['ぜ','ze'],['ぞ','zo']]],
+['d',[['だ','da'],['ぢ','ji','di'],['づ','zu','du'],['で','de'],['ど','do']]],
+['b',[['ば','ba'],['び','bi'],['ぶ','bu'],['べ','be'],['ぼ','bo']]],
+['p',[['ぱ','pa'],['ぴ','pi'],['ぷ','pu'],['ぺ','pe'],['ぽ','po']]]
+];
+var BASIC=['a','k','s','t','n','h','m','y','r','w'], ALLROWS=ROWS.map(function(r){return r[0]});
+function kata(ch){return String.fromCharCode(ch.charCodeAt(0)+0x60)}
+var ALL=[];
+['h','k'].forEach(function(sc){
+  ROWS.forEach(function(r){
+    r[1].forEach(function(e){
+      ALL.push({k: sc==='h'?e[0]:kata(e[0]), s:sc, row:r[0], r:e.slice(1)});
+    });
+  });
+});
+function rowLabel(sc,row){var first=ROWS.filter(function(r){return r[0]===row})[0][1][0][0];return sc==='k'?kata(first):first}
+
+/* ---------- storage ---------- */
+var KEY='kanadojo.v1', mem=null;
+function fresh(){return {stats:{},days:{},prefs:{script:'h',rows:['a','k','s'],mode:'choose'}}}
+function load(){
+  var d=fresh();
+  try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);
+    if(p.stats)d.stats=p.stats; if(p.days)d.days=p.days; if(p.prefs)Object.assign(d.prefs,p.prefs);}}catch(e){}
+  return d;
+}
+var db=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+function dstr(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function today(){return dstr(new Date())}
+function record(k,ok){
+  var s=db.stats[k]||(db.stats[k]={c:0,w:0}); if(ok)s.c++; else s.w++;
+  var t=today(), d=db.days[t]||(db.days[t]={n:0,c:0}); d.n++; if(ok)d.c++;
+  save();
+}
+function level(k){
+  var s=db.stats[k]; if(!s||s.c+s.w===0)return 0;
+  var acc=s.c/(s.c+s.w);
+  if(acc>=0.85&&s.c>=3)return 3; if(acc>=0.6)return 2; return 1;
+}
+
+/* ---------- routing ---------- */
+var ROUTES=['dashboard','practice','cards'], route='dashboard';
+function setRoute(){
+  var h=(location.hash||'').replace('#',''); route=ROUTES.indexOf(h)>=0?h:'practice';
+  document.querySelectorAll('[data-route]').forEach(function(a){
+    if(a.dataset.route===route)a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+  });
+  document.getElementById('v-dashboard').hidden=route!=='dashboard';
+  document.getElementById('v-study').hidden=route==='dashboard';
+  document.getElementById('modefield').hidden=route!=='practice';
+  if(route==='dashboard')renderDash(); else next();
+}
+window.addEventListener('hashchange',setRoute);
+
+/* ---------- settings ---------- */
+function pool(){
+  var p=db.prefs;
+  return ALL.filter(function(e){return (p.script==='b'||e.s===p.script)&&p.rows.indexOf(e.row)>=0});
+}
+function renderSettings(){
+  var p=db.prefs;
+  document.querySelectorAll('#seg-script button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===p.script))});
+  document.querySelectorAll('#seg-mode button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===p.mode))});
+  var sc=p.script==='k'?'k':'h';
+  document.getElementById('rows').innerHTML=ROWS.map(function(r){
+    var on=p.rows.indexOf(r[0])>=0;
+    return '<button class="chip" data-row="'+r[0]+'" aria-pressed="'+on+'"><b>'+rowLabel(sc,r[0])+'</b><span>'+r[0]+'</span></button>';
+  }).join('');
+}
+document.getElementById('seg-script').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; db.prefs.script=b.dataset.v; save(); renderSettings(); next();
+});
+document.getElementById('seg-mode').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; db.prefs.mode=b.dataset.v; save(); renderSettings(); next();
+});
+document.getElementById('rows').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return; var r=b.dataset.row, i=db.prefs.rows.indexOf(r);
+  if(i>=0){ if(db.prefs.rows.length>1)db.prefs.rows.splice(i,1); } else db.prefs.rows.push(r);
+  save(); renderSettings(); next();
+});
+function setRows(a){db.prefs.rows=a.slice();save();renderSettings();next()}
+document.getElementById('r-basic').onclick=function(){setRows(BASIC)};
+document.getElementById('r-all').onclick=function(){setRows(ALLROWS)};
+document.getElementById('r-first').onclick=function(){setRows(['a','k','s'])};
+
+/* ---------- picking ---------- */
+var cur=null, answered=false, flipped=false, timer=null;
+var sess={n:0,c:0,run:0,best:0};
+function pick(){
+  var p=pool(), tot=0;
+  var w=p.map(function(e){
+    var s=db.stats[e.k], x;
+    if(!s||s.c+s.w===0)x=2.5; else x=1+4*(s.w/(s.c+s.w))+(s.c+s.w<3?1:0);
+    if(cur&&e.k===cur.k&&p.length>1)x=0;
+    tot+=x; return x;
+  });
+  var r=Math.random()*tot;
+  for(var i=0;i<p.length;i++){r-=w[i]; if(r<=0&&w[i]>0)return p[i]}
+  return p.filter(function(e){return !cur||e.k!==cur.k})[0]||p[0];
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function options(e){
+  var seen={}; seen[e.r[0]]=1; var out=[e];
+  var src=shuffle(pool().concat([])); if(src.length<4)src=src.concat(shuffle(ALL.slice()));
+  for(var i=0;i<src.length&&out.length<4;i++){var c=src[i]; if(!seen[c.r[0]]){seen[c.r[0]]=1;out.push(c)}}
+  return shuffle(out);
+}
+function sessionLine(){
+  var pct=sess.n?Math.round(100*sess.c/sess.n):0;
+  return sess.n? sess.n+' answered · '+pct+'% correct · best run '+sess.best : 'Session starts when you answer your first kana';
+}
+
+/* ---------- practice and cards ---------- */
+function next(){
+  clearTimeout(timer);
+  if(route==='dashboard')return;
+  cur=pick(); answered=false; flipped=false;
+  var area=document.getElementById('practice-area'), h='';
+  if(route==='practice'){
+    h+='<div class="big" lang="ja" aria-label="Kana to read">'+cur.k+'</div>';
+    if(db.prefs.mode==='choose'){
+      var opts=options(cur);
+      h+='<div class="opts">'+opts.map(function(o,i){return '<button class="opt" data-k="'+o.k+'"><em>'+(i+1)+'</em>'+o.r[0]+'</button>'}).join('')+'</div>';
+    } else {
+      h+='<form class="typeform" id="tf" autocomplete="off"><input id="ans" aria-label="Romaji answer" placeholder="Type the romaji" autocapitalize="none" spellcheck="false"><button class="btn" type="submit">Check</button></form>';
+    }
+    h+='<div class="fb" id="fb" role="status" aria-live="polite"></div><div class="actions" id="actions"></div>';
+  } else {
+    h+='<div class="flash" id="flash" role="button" tabindex="0" aria-label="Reveal answer"><div class="big" lang="ja">'+cur.k+'</div><div class="ans" id="fans"></div><div class="hint" id="fhint">Say it out loud, then tap to check</div></div>';
+    h+='<div class="actions" id="actions"></div>';
+  }
+  h+='<div class="session">'+sessionLine()+'</div>';
+  area.innerHTML=h;
+  var inp=document.getElementById('ans'); if(inp&&window.matchMedia('(hover:hover)').matches)inp.focus();
+}
+function finish(ok){
+  answered=true; sess.n++; if(ok){sess.c++;sess.run++;if(sess.run>sess.best)sess.best=sess.run}else sess.run=0;
+  record(cur.k,ok);
+  var fb=document.getElementById('fb'), act=document.getElementById('actions');
+  if(fb){
+    fb.className='fb '+(ok?'ok':'no');
+    fb.textContent=ok?'Correct':'That was '+cur.r[0]+' ('+cur.k+')';
+  }
+  document.querySelector('.session').textContent=sessionLine();
+  if(ok){timer=setTimeout(next,700)}
+  else if(act){act.innerHTML='<button class="btn" id="nextbtn">Next</button>'; document.getElementById('nextbtn').onclick=next}
+}
+document.getElementById('practice-area').addEventListener('click',function(e){
+  var o=e.target.closest('.opt');
+  if(o&&!answered){
+    var ok=o.dataset.k===cur.k;
+    document.querySelectorAll('.opt').forEach(function(b){
+      b.disabled=true; if(b.dataset.k===cur.k)b.classList.add('ok');
+    });
+    if(!ok)o.classList.add('no');
+    finish(ok); return;
+  }
+  var f=e.target.closest('#flash'); if(f&&!flipped){flip(); return}
+  var g=e.target.closest('[data-grade]'); if(g){gradeCard(g.dataset.grade==='y')}
+});
+document.getElementById('practice-area').addEventListener('submit',function(e){
+  e.preventDefault(); if(answered){next();return}
+  var v=document.getElementById('ans').value.trim().toLowerCase(); if(!v)return;
+  var ok=cur.r.indexOf(v)>=0; document.getElementById('ans').disabled=true; finish(ok);
+  var b=document.querySelector('#tf .btn'); if(b)b.textContent='Next';
+});
+function flip(){
+  flipped=true;
+  document.getElementById('fans').textContent=cur.r[0]+(cur.r.length>1?'  ('+cur.r.slice(1).join(', ')+')':'');
+  document.getElementById('fhint').textContent='Did you get it right?';
+  document.getElementById('actions').innerHTML='<button class="btn bad" data-grade="n">Missed it</button><button class="btn good" data-grade="y">Got it</button>';
+}
+function gradeCard(ok){
+  sess.n++; if(ok){sess.c++;sess.run++;if(sess.run>sess.best)sess.best=sess.run}else sess.run=0;
+  record(cur.k,ok); next();
+}
+document.addEventListener('keydown',function(e){
+  if(route==='dashboard'||e.metaKey||e.ctrlKey||e.altKey)return;
+  var t=e.target.tagName;
+  if(route==='practice'&&db.prefs.mode==='choose'&&/^[1-4]$/.test(e.key)&&t!=='INPUT'){
+    var b=document.querySelectorAll('.opt')[+e.key-1]; if(b&&!answered){b.click();e.preventDefault()}
+    return;
+  }
+  if((e.key===' '||e.key==='Enter')&&t!=='INPUT'&&t!=='BUTTON'){
+    if(route==='cards'){ if(!flipped)flip(); e.preventDefault() }
+    else if(answered){ next(); e.preventDefault() }
+  }
+});
+
+/* ---------- dashboard ---------- */
+function streak(){
+  var d=new Date(), n=0;
+  if(!db.days[dstr(d)])d.setDate(d.getDate()-1);
+  while(db.days[dstr(d)]&&db.days[dstr(d)].n>0){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function renderDash(){
+  var tc=0,tw=0,solid=0,seen=0;
+  ALL.forEach(function(e){var s=db.stats[e.k]; if(s){tc+=s.c;tw+=s.w} var l=level(e.k); if(l>0)seen++; if(l===3)solid++});
+  var td=db.days[today()]||{n:0,c:0}, st=streak();
+  var acc=tc+tw?Math.round(100*tc/(tc+tw))+'%':'–';
+  var tacc=td.n?Math.round(100*td.c/td.n)+'% correct':'No answers yet';
+  document.getElementById('tiles').innerHTML=
+    tile(st,'day'+(st===1?'':'s'),'Study streak')+
+    tile(td.n,'answers',"Today · "+tacc)+
+    tile(acc,'','Overall accuracy · '+(tc+tw)+' answers')+
+    tile(solid,'of '+ALL.length,'Kana solid · '+seen+' seen');
+  /* activity */
+  var days=[],max=1,i,d;
+  for(i=13;i>=0;i--){d=new Date();d.setDate(d.getDate()-i);var k=dstr(d),v=(db.days[k]||{n:0}).n;days.push({k:k,v:v,d:d});if(v>max)max=v}
+  document.getElementById('activity').innerHTML=
+    '<div class="bars" role="img" aria-label="Answers per day over the last 14 days">'+days.map(function(x,j){
+      var cls='bar'+(x.v===0?' zero':'')+(j===13?' today':'');
+      return '<div class="'+cls+'" title="'+x.k+': '+x.v+' answers"><i style="height:'+Math.round(100*x.v/max)+'%"></i></div>';
+    }).join('')+'</div><div class="bar-labels">'+days.map(function(x){return '<span>'+x.d.getDate()+'</span>'}).join('')+'</div>'+
+    '<p class="empty" style="margin-top:8px">'+(max>1||days[13].v||days.some(function(x){return x.v})?'Peak day: '+max+' answers.':'Your first session will show up here.')+'</p>';
+  /* weak */
+  var weak=ALL.filter(function(e){var s=db.stats[e.k];return s&&s.c+s.w>=2&&s.c/(s.c+s.w)<0.85})
+    .sort(function(a,b){var sa=db.stats[a.k],sb=db.stats[b.k];return sa.c/(sa.c+sa.w)-sb.c/(sb.c+sb.w)}).slice(0,6);
+  document.getElementById('weak').innerHTML=weak.length?
+    '<ul class="weak">'+weak.map(function(e){var s=db.stats[e.k];return '<li><span class="k" lang="ja">'+e.k+'</span><span class="r">'+e.r[0]+'</span><span class="s">'+s.c+'/'+(s.c+s.w)+' correct</span></li>'}).join('')+'</ul>'
+    :'<p class="empty">No trouble spots yet. Kana you miss often will collect here so you know what to drill.</p>';
+  /* map */
+  var html='';
+  [['h','Hiragana'],['k','Katakana']].forEach(function(sc){
+    html+='<div><h3 style="font-size:15px;margin-bottom:8px">'+sc[1]+'</h3><div class="map">';
+    ROWS.forEach(function(r){
+      html+='<div class="maprow">'+ALL.filter(function(e){return e.s===sc[0]&&e.row===r[0]}).map(function(e){
+        var s=db.stats[e.k]||{c:0,w:0};
+        return '<div class="cell l'+level(e.k)+'" title="'+e.k+' '+e.r[0]+': '+s.c+' of '+(s.c+s.w)+' correct" aria-label="'+e.r[0]+', '+s.c+' of '+(s.c+s.w)+' correct"><b lang="ja">'+e.k+'</b><small>'+e.r[0]+'</small></div>';
+      }).join('')+'</div>';
+    });
+    html+='</div></div>';
+  });
+  document.getElementById('map').innerHTML=html;
+}
+function tile(v,u,l){return '<div class="tile"><div class="v">'+v+(u?'<small>'+u+'</small>':'')+'</div><div class="l">'+l+'</div></div>'}
+
+document.getElementById('resetbox').addEventListener('click',function(e){
+  var box=document.getElementById('resetbox');
+  if(e.target.id==='reset'){box.innerHTML='Erase all progress? <button class="linkbtn" id="yes">Yes, erase</button> <button class="linkbtn" id="no">Cancel</button>'}
+  else if(e.target.id==='yes'){var p=db.prefs;db=fresh();db.prefs=p;sess={n:0,c:0,run:0,best:0};save();box.innerHTML='<button class="linkbtn" id="reset">Reset progress</button>';renderDash()}
+  else if(e.target.id==='no'){box.innerHTML='<button class="linkbtn" id="reset">Reset progress</button>'}
+});
+
+renderSettings();
+setRoute();
+})();
+</script>
+
+</body>
+</html>
