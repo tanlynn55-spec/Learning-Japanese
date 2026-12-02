@@ -137,6 +137,11 @@ p{margin:0}
 .seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-fg);font-weight:900;box-shadow:0 3px 0 var(--primary-edge)}
 .field{display:flex;flex-direction:column;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.modebar{align-self:flex-start;display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;color:var(--muted)}
+.modebar .on{color:var(--fg)}
+.mbtoggle{border:0;background:none;padding:0;display:flex}
+.mbtoggle[aria-checked="true"] .sw-track{background:var(--primary);border-color:var(--primary-edge)}
+.mbtoggle[aria-checked="true"] .sw-track i{left:22px;background:var(--primary-fg)}
 .switches{display:flex;flex-direction:column;gap:8px}
 .switch{display:flex;align-items:center;gap:12px;background:var(--surface2);border:2px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:700;text-align:left;box-shadow:0 3px 0 var(--edge)}
 .sw-track{width:46px;height:26px;border-radius:99px;background:var(--chip);border:2px solid var(--line);position:relative;flex:none}
@@ -154,7 +159,12 @@ p{margin:0}
 .rg-blank{display:grid;place-items:center;color:var(--line);border:2px dashed var(--line);border-radius:10px;height:40px}
 .rg-cell[aria-pressed="true"]{background:var(--primary);border-color:var(--primary-edge);color:var(--primary-fg);box-shadow:0 3px 0 var(--primary-edge)}
 .rg-hbtn[aria-pressed="true"],.rg-lab[aria-pressed="true"]{background:var(--xp);border-color:var(--xp-edge);color:var(--xp-fg)}
-.rg-sub{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.rg-sub{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rg-titlebar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.alltoggle{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0;font-weight:700;font-size:13px;color:var(--muted)}
+.alltoggle[aria-checked="true"]{color:var(--fg)}
+.alltoggle[aria-checked="true"] .sw-track{background:var(--primary);border-color:var(--primary-edge)}
+.alltoggle[aria-checked="true"] .sw-track i{left:22px;background:var(--primary-fg)}
 .chip{border:2px solid var(--line);background:var(--surface2);border-radius:11px;padding:4px 10px;display:flex;align-items:baseline;gap:6px;box-shadow:0 3px 0 var(--edge)}
 .chip b{font-family:var(--font-kana);font-size:17px;font-weight:500}
 .chip span{font-size:12px;color:var(--muted)}
@@ -255,12 +265,6 @@ p{margin:0}
       <div class="field"><h2 id="rowstitle">Rows to include</h2>
         <div class="chips" id="rows"></div>
         <div class="rowline" id="quick"></div></div>
-      <div class="field" id="modefield"><h2>Answer style</h2>
-        <div class="switches" id="switches">
-          <button class="switch" role="switch" data-t="choose" aria-checked="true"><span class="sw-track"><i></i></span>Show 4 choices</button>
-          <button class="switch" role="switch" data-t="type" aria-checked="false"><span class="sw-track"><i></i></span>Type the romaji</button>
-        </div>
-        <p class="chartnote">Turn both on to pick or type. One always stays on.</p></div>
     </div>
   </section>
 </div>
@@ -369,7 +373,7 @@ function load(){
       var pr=p.prefs;
       if(pr){
         if(pr.script)d.prefs.script=pr.script;
-        if(pr.mode)d.prefs.mode=pr.mode;
+        if(pr.mode)d.prefs.mode=pr.mode==='type'?'type':'choose';
         if(Array.isArray(pr.rows))d.prefs.rows[1]=pr.rows;
         else if(pr.rows){
           if(Array.isArray(pr.rows[1])&&pr.rows[1].length)d.prefs.rows[1]=pr.rows[1];
@@ -512,7 +516,6 @@ function setRoute(r){
   document.getElementById('v-lock').hidden=!lk;
   document.getElementById('v-dashboard').hidden=lk||route!=='dashboard';
   document.getElementById('v-study').hidden=lk||route==='dashboard';
-  document.getElementById('modefield').hidden=route!=='practice';
   if(lk)renderLock();
   else if(route==='dashboard')renderDash();
   else next();
@@ -549,7 +552,7 @@ function rowsGridHtml(sc,sel){
   function cellBtn(it){return '<button class="rg-cell" data-id="'+it.id+'" aria-pressed="'+on(it.id)+'" aria-label="'+it.r[0]+'" lang="ja">'+it.k+'</button>'}
   function block(rows,blk,title){
     var items=all.filter(function(e){return e.block===blk});
-    var h=(title?'<div class="rg-sub">'+title+'</div>':'')+'<div class="rg"><span></span>';
+    var h='<div class="rg-titlebar"><span class="rg-sub">'+title+'</span><button class="alltoggle" role="switch" data-gall="'+blk+'" aria-checked="'+items.every(function(x){return on(x.id)})+'"><span class="sw-track"><i></i></span>Select all</button></div><div class="rg"><span></span>';
     vow.forEach(function(e,i){
       var allOn=items.filter(function(x){return x.col===i}).every(function(x){return on(x.id)});
       h+='<button class="rg-hbtn" data-gcol="'+i+'" data-gblk="'+blk+'" aria-pressed="'+allOn+'" aria-label="'+e.r[0]+' column"><span lang="ja">'+e.k+'</span><small>'+e.r[0]+'</small></button>';
@@ -567,32 +570,24 @@ function rowsGridHtml(sc,sel){
     return h+'</div>';
   }
   var n=ITEMS1.filter(function(e){return e.s==='h'&&on(e.id)}).length;
-  return block(['a','k','s','t','n','h','m','y','r','w'],'b','')+block(['g','z','d','b','p'],'v','Voiced')+
+  return block(['a','k','s','t','n','h','m','y','r','w'],'b','Basic')+block(['g','z','d','b','p'],'v','Voiced')+
     '<p class="chartnote">Tap a kana, a row letter or a vowel heading. '+n+' of 71 selected.</p>';
 }
 function renderSettings(){
   var p=db.prefs, sc=p.script==='k'?'k':'h', rows=curRows();
   document.querySelectorAll('#seg-script button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.v===p.script))});
-  document.querySelectorAll('#switches .switch').forEach(function(b){b.setAttribute('aria-checked',String(b.dataset.t==='choose'?p.mode!=='type':p.mode!=='choose'))});
   document.getElementById('rowstitle').textContent=db.level===1?'Kana to include':'Sets to include';
   var rowsEl=document.getElementById('rows'); rowsEl.className=db.level===1?'rowgrid':'chips';
   rowsEl.innerHTML=db.level===1?rowsGridHtml(sc,p.sel1):ROWKEYS[db.level].map(function(r){
     var on=rows.indexOf(r)>=0;
     return '<button class="chip" data-row="'+r+'" aria-pressed="'+on+'"><b>'+rowLabel(sc,r)+'</b><span>'+r+'</span></button>';
   }).join('');
-  document.getElementById('quick').innerHTML=QUICK[db.level].map(function(q,i){
+  document.getElementById('quick').innerHTML=db.level===1?'':QUICK[db.level].map(function(q,i){
     return '<button class="linkbtn" data-q="'+i+'">'+q[0]+'</button>';
   }).join('');
 }
 document.getElementById('seg-script').addEventListener('click',function(e){
   var b=e.target.closest('button'); if(!b)return; db.prefs.script=b.dataset.v; save(); renderSettings(); next();
-});
-document.getElementById('switches').addEventListener('click',function(e){
-  var b=e.target.closest('button'); if(!b)return;
-  var c=db.prefs.mode!=='type', t=db.prefs.mode!=='choose';
-  if(b.dataset.t==='choose')c=!c; else t=!t;
-  if(!c&&!t)return;
-  db.prefs.mode=c&&t?'both':c?'choose':'type'; save(); renderSettings(); next();
 });
 function toggleIds(ids){
   var sel=db.prefs.sel1, all=ids.every(function(i){return sel.indexOf(i)>=0});
@@ -609,6 +604,7 @@ document.getElementById('rows').addEventListener('click',function(e){
   }
   var h=ITEMS1.filter(function(x){return x.s==='h'}), ids=[];
   if(b.dataset.id)ids=[b.dataset.id];
+  else if(b.dataset.gall)ids=h.filter(function(x){return x.block===b.dataset.gall}).map(function(x){return x.id});
   else if(b.dataset.grow)ids=h.filter(function(x){return x.row===b.dataset.grow}).map(function(x){return x.id});
   else if(b.dataset.gcol!==undefined)ids=h.filter(function(x){return x.block===b.dataset.gblk&&x.col===+b.dataset.gcol}).map(function(x){return x.id});
   if(ids.length)toggleIds(ids);
@@ -658,6 +654,7 @@ function next(){
   cur=pick(); answered=false; flipped=false;
   var area=document.getElementById('practice-area'), h='', mode=db.prefs.mode, isW=!!cur.m;
   var cls='big'+(cur.k.length>=5?' w2':cur.k.length>=3?' w1':'');
+  if(route==='practice')h+='<div class="modebar"><span class="'+(mode!=='type'?'on':'')+'">4 options</span><button class="mbtoggle" role="switch" aria-checked="'+(mode==='type')+'" aria-label="Answer by typing instead of 4 options"><span class="sw-track"><i></i></span></button><span class="'+(mode==='type'?'on':'')+'">Type romaji</span></div>';
   h+='<div class="combo" id="combo">'+comboHtml()+'</div>';
   if(route==='practice'){
     h+='<div class="stage"><div class="'+cls+'" lang="ja">'+cur.k+'</div></div>';
@@ -692,6 +689,8 @@ function finish(ok){
   else if(act){act.innerHTML='<button class="btn" id="nextbtn">Next</button>'; document.getElementById('nextbtn').onclick=next}
 }
 document.getElementById('practice-area').addEventListener('click',function(e){
+  var mt=e.target.closest('.mbtoggle');
+  if(mt){db.prefs.mode=db.prefs.mode==='type'?'choose':'type'; save(); next(); return}
   var o=e.target.closest('.opt');
   if(o&&!answered){
     var ok=o.dataset.k===cur.k;
